@@ -112,11 +112,9 @@
   }
   [self updateShortcutMenuItems];
   BOOL isTrusted = AXIsProcessTrusted();
-  SpectacleDiagLog(@"trust before prompt: %d", isTrusted);
   if (!isTrusted) {
     NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES};
     isTrusted = AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
-    SpectacleDiagLog(@"trust after prompt: %d", isTrusted);
   }
   [self runDiagnostics];
   if (!isTrusted) {
@@ -317,7 +315,7 @@ static void SpectacleDiagLog(NSString *format, ...)
 
 - (void)runDiagnostics
 {
-  if (!getenv("SPECTACLE_DIAG") && ![[NSFileManager defaultManager] fileExistsAtPath:@"/tmp/spectacle-diag.enable"]) {
+  if (![[NSFileManager defaultManager] fileExistsAtPath:@"/tmp/spectacle-diag.enable"]) {
     return;
   }
   SpectacleDiagLog(@"=== Spectacle diagnostics ===");
