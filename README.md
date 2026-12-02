@@ -85,15 +85,20 @@ Most applications built with the Cocoa frameworks can be readily manipulated via
 
 ## Building and running
 
-Spectacle uses [Carthage][5]. Before building Spectacle in Xcode run:
+This fork targets **Apple Silicon (arm64) only** and builds without any external
+dependency. Sparkle was removed, so Carthage is no longer required for the app
+target (it is still used by the `SpectacleSpecs` test target).
 
-    $ carthage bootstrap --platform Mac
+Command line build:
 
-Once Carthage builds Spectacle's dependencies open the Xcode project:
+    $ ./build-arm64.sh
+
+Or open the project in Xcode and press &#8984;R:
 
     $ open Spectacle.xcodeproj
 
-After Xcode finishes loading the workspace press &#8984;R to run Spectacle.
+The deployment target is macOS 12.0, the lowest version supported by current
+Xcode SDKs.
 
 # License
 

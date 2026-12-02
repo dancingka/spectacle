@@ -1,9 +1,15 @@
 #import "SpectacleLoginItemHelper.h"
 
+#import <ServiceManagement/ServiceManagement.h>
+
 @implementation SpectacleLoginItemHelper
 
 + (BOOL)isLoginItemEnabledForBundle:(NSBundle *)bundle
 {
+  if (@available(macOS 13.0, *)) {
+    return [SMAppService mainAppService].status == SMAppServiceStatusEnabled;
+  }
+
   LSSharedFileListRef sharedFileList = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
   NSString *applicationPath = bundle.bundlePath;
   BOOL result = NO;
@@ -32,6 +38,14 @@
 
 + (void)enableLoginItemForBundle:(NSBundle *)bundle
 {
+  if (@available(macOS 13.0, *)) {
+    NSError *error = nil;
+    if (![[SMAppService mainAppService] registerAndReturnError:&error]) {
+      NSLog(@"Unable to register the login item: %@", error);
+    }
+    return;
+  }
+
   LSSharedFileListRef sharedFileList = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
   NSString *applicationPath = bundle.bundlePath;
   NSURL *applicationPathURL = [NSURL fileURLWithPath:applicationPath];
@@ -54,6 +68,14 @@
 
 + (void)disableLoginItemForBundle:(NSBundle *)bundle
 {
+  if (@available(macOS 13.0, *)) {
+    NSError *error = nil;
+    if (![[SMAppService mainAppService] unregisterAndReturnError:&error]) {
+      NSLog(@"Unable to unregister the login item: %@", error);
+    }
+    return;
+  }
+
   LSSharedFileListRef sharedFileList = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
   NSString *applicationPath = bundle.bundlePath;
   if (sharedFileList) {
