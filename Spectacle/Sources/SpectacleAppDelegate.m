@@ -111,7 +111,15 @@
     [self enableStatusItem];
   }
   [self updateShortcutMenuItems];
-  if (!AXIsProcessTrustedWithOptions(NULL)) {
+  BOOL isTrusted = AXIsProcessTrusted();
+  SpectacleDiagLog(@"trust before prompt: %d", isTrusted);
+  if (!isTrusted) {
+    NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES};
+    isTrusted = AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+    SpectacleDiagLog(@"trust after prompt: %d", isTrusted);
+  }
+  [self runDiagnostics];
+  if (!isTrusted) {
     [[NSApplication sharedApplication] runModalForWindow:self.accessiblityAccessDialogWindow];
   }
 }
@@ -285,6 +293,61 @@
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+#pragma mark - Diagnostics
+
+static void SpectacleDiagLog(NSString *format, ...)
+{
+  va_list arguments;
+  va_start(arguments, format);
+  NSString *message = [[NSString alloc] initWithFormat:format arguments:arguments];
+  va_end(arguments);
+  NSString *path = @"/tmp/spectacle-diag.log";
+  NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [NSDate date], message];
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  if (![fileManager fileExistsAtPath:path]) {
+    [fileManager createFileAtPath:path contents:nil attributes:nil];
+  }
+  NSFileHandle *fileHandle = [NSFileHandle fileHandleForWritingAtPath:path];
+  [fileHandle seekToEndOfFile];
+  [fileHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+  [fileHandle closeFile];
+}
+
+- (void)runDiagnostics
+{
+  if (!getenv("SPECTACLE_DIAG") && ![[NSFileManager defaultManager] fileExistsAtPath:@"/tmp/spectacle-diag.enable"]) {
+    return;
+  }
+  SpectacleDiagLog(@"=== Spectacle diagnostics ===");
+  SpectacleDiagLog(@"bundle: %@", NSBundle.mainBundle.bundlePath);
+  SpectacleDiagLog(@"version: %@", SpectacleUtilities.applicationVersion);
+  SpectacleDiagLog(@"AXIsProcessTrusted: %d", AXIsProcessTrusted());
+  NSArray<SpectacleShortcut *> *shortcuts = [_shortcutManager shortcuts];
+  SpectacleDiagLog(@"registered shortcuts: %lu", (unsigned long)shortcuts.count);
+  for (SpectacleShortcut *shortcut in shortcuts) {
+    SpectacleDiagLog(@"  %@ keyCode=%ld modifiers=%lu cleared=%d",
+                     shortcut.shortcutName,
+                     (long)shortcut.shortcutKeyCode,
+                     (unsigned long)shortcut.shortcutModifiers,
+                     shortcut.isClearedShortcut);
+  }
+  SpectacleDiagLog(@"status item: %@", _statusItem ? @"created" : @"nil");
+  SpectacleDiagLog(@"screens: %lu", (unsigned long)NSScreen.screens.count);
+
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    NSRunningApplication *frontmostApplication = NSWorkspace.sharedWorkspace.frontmostApplication;
+    SpectacleDiagLog(@"frontmost application: %@ (%@)", frontmostApplication.localizedName, frontmostApplication.bundleIdentifier);
+    SpectacleAccessibilityElement *windowElement = [SpectacleAccessibilityElement frontmostWindowElement];
+    SpectacleDiagLog(@"frontmost window element: %@", windowElement);
+    SpectacleDiagLog(@"window title: %@", [windowElement stringValueOfAttribute:kAXTitleAttribute]);
+    SpectacleDiagLog(@"frame before: %@", NSStringFromRect(NSRectFromCGRect([windowElement rectOfElement])));
+    SpectacleShortcut *leftHalfShortcut = [self->_shortcutManager shortcutForShortcutName:@"MoveToLeftHalf"];
+    SpectacleDiagLog(@"triggering MoveToLeftHalf: %@", leftHalfShortcut);
+    [leftHalfShortcut triggerShortcutAction];
+    SpectacleDiagLog(@"frame after: %@", NSStringFromRect(NSRectFromCGRect([[SpectacleAccessibilityElement frontmostWindowElement] rectOfElement])));
+  });
 }
 
 - (void)manageShortcuts
