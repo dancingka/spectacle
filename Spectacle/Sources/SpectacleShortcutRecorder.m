@@ -142,11 +142,16 @@ static const NSEventModifierFlags kCocoaModifierFlagsMask = (NSControlKeyMask
 
 - (void)drawRect:(NSRect)rect
 {
-  CGFloat radius = NSHeight(rect) / 2.0f;
-  [self _drawBorderInRect:rect withRadius:radius];
-  [self _drawBackgroundInRect:rect withRadius:radius];
-  [self _drawBadgeInRect:rect];
-  [self _drawLabelInRect:rect];
+  // Draw from the view's bounds rather than the dirty rect passed in. Layer
+  // backed views can be asked to redraw a region that is larger than the view,
+  // which used to turn the pill shaped background into a shape covering the
+  // whole preferences window.
+  NSRect bounds = self.bounds;
+  CGFloat radius = NSHeight(bounds) / 2.0f;
+  [self _drawBorderInRect:bounds withRadius:radius];
+  [self _drawBackgroundInRect:bounds withRadius:radius];
+  [self _drawBadgeInRect:bounds];
+  [self _drawLabelInRect:bounds];
 }
 
 - (void)_startRecording

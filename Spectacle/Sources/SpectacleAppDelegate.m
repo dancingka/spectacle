@@ -338,6 +338,72 @@ static void SpectacleDiagLog(NSString *format, ...)
     [self performWindowActionSelfTest];
   });
   [self watchForAccessibilityTrust];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    [self capturePreferencesWindow];
+  });
+}
+
+- (void)capturePreferencesWindow
+{
+  [_preferencesController showWindow:self];
+  NSWindow *window = _preferencesController.window;
+  SpectacleDiagLog(@"prefs: window=%@ title=%@ frame=%@ visible=%d",
+                   window, window.title, NSStringFromRect(window.frame), window.isVisible);
+  SpectacleDiagLog(@"prefs: outlets center=%@ left=%@ footer=%@ statusItem=%@ login=%@",
+                   _preferencesController.moveToCenterShortcutRecorder,
+                   _preferencesController.moveToLeftShortcutRecorder,
+                   _preferencesController.footerView,
+                   _preferencesController.statusItemEnabled,
+                   _preferencesController.loginItemEnabled);
+  [self logViewHierarchy:window.contentView depth:0];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    NSView *contentView = window.contentView;
+    [contentView displayIfNeeded];
+    NSRect bounds = contentView.bounds;
+    NSBitmapImageRep *bitmap = [contentView bitmapImageRepForCachingDisplayInRect:bounds];
+    [contentView cacheDisplayInRect:bounds toBitmapImageRep:bitmap];
+    NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    [png writeToFile:@"/tmp/spectacle-prefs.png" atomically:YES];
+    SpectacleDiagLog(@"prefs: captured png %.0fx%.0f %lu bytes",
+                     bounds.size.width, bounds.size.height, (unsigned long)png.length);
+    NSData *pdf = [contentView dataWithPDFInsideRect:bounds];
+    [pdf writeToFile:@"/tmp/spectacle-prefs.pdf" atomically:YES];
+    SpectacleDiagLog(@"prefs: captured pdf %lu bytes", (unsigned long)pdf.length);
+    CGImageRef windowImage = CGWindowListCreateImage(CGRectNull,
+                                                     kCGWindowListOptionIncludingWindow,
+                                                     (CGWindowID)window.windowNumber,
+                                                     kCGWindowImageBoundsIgnoreFraming);
+    if (windowImage) {
+      NSBitmapImageRep *windowRep = [[NSBitmapImageRep alloc] initWithCGImage:windowImage];
+      NSData *windowPNG = [windowRep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+      [windowPNG writeToFile:@"/tmp/spectacle-window.png" atomically:YES];
+      SpectacleDiagLog(@"prefs: captured window png %.0fx%.0f %lu bytes",
+                       windowRep.pixelsWide, windowRep.pixelsHigh, (unsigned long)windowPNG.length);
+      CGImageRelease(windowImage);
+    } else {
+      SpectacleDiagLog(@"prefs: window capture failed");
+    }
+  });
+}
+
+- (void)logViewHierarchy:(NSView *)view depth:(NSInteger)depth
+{
+  if (!view || depth > 4) {
+    return;
+  }
+  NSMutableString *indent = [NSMutableString string];
+  for (NSInteger index = 0; index < depth; index++) {
+    [indent appendString:@"  "];
+  }
+  SpectacleDiagLog(@"prefs: %@%@ frame=%@ hidden=%d alpha=%.2f",
+                   indent,
+                   NSStringFromClass(view.class),
+                   NSStringFromRect(view.frame),
+                   view.isHidden,
+                   view.alphaValue);
+  for (NSView *subview in view.subviews) {
+    [self logViewHierarchy:subview depth:depth + 1];
+  }
 }
 
 - (void)performWindowActionSelfTest
