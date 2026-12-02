@@ -337,17 +337,46 @@ static void SpectacleDiagLog(NSString *format, ...)
   SpectacleDiagLog(@"screens: %lu", (unsigned long)NSScreen.screens.count);
 
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    NSRunningApplication *frontmostApplication = NSWorkspace.sharedWorkspace.frontmostApplication;
-    SpectacleDiagLog(@"frontmost application: %@ (%@)", frontmostApplication.localizedName, frontmostApplication.bundleIdentifier);
-    SpectacleAccessibilityElement *windowElement = [SpectacleAccessibilityElement frontmostWindowElement];
-    SpectacleDiagLog(@"frontmost window element: %@", windowElement);
-    SpectacleDiagLog(@"window title: %@", [windowElement stringValueOfAttribute:kAXTitleAttribute]);
-    SpectacleDiagLog(@"frame before: %@", NSStringFromRect(NSRectFromCGRect([windowElement rectOfElement])));
-    SpectacleShortcut *leftHalfShortcut = [self->_shortcutManager shortcutForShortcutName:@"MoveToLeftHalf"];
-    SpectacleDiagLog(@"triggering MoveToLeftHalf: %@", leftHalfShortcut);
-    [leftHalfShortcut triggerShortcutAction];
-    SpectacleDiagLog(@"frame after: %@", NSStringFromRect(NSRectFromCGRect([[SpectacleAccessibilityElement frontmostWindowElement] rectOfElement])));
+    [self performWindowActionSelfTest];
   });
+  [self watchForAccessibilityTrust];
+}
+
+- (void)performWindowActionSelfTest
+{
+  NSRunningApplication *frontmostApplication = NSWorkspace.sharedWorkspace.frontmostApplication;
+  SpectacleDiagLog(@"self test: frontmost=%@ (%@)", frontmostApplication.localizedName, frontmostApplication.bundleIdentifier);
+  SpectacleAccessibilityElement *windowElement = [SpectacleAccessibilityElement frontmostWindowElement];
+  SpectacleDiagLog(@"self test: element=%@ title=%@", windowElement, [windowElement stringValueOfAttribute:kAXTitleAttribute]);
+  CGRect frameBefore = [windowElement rectOfElement];
+  SpectacleDiagLog(@"self test: frame before=%@", NSStringFromRect(NSRectFromCGRect(frameBefore)));
+  SpectacleShortcut *leftHalfShortcut = [self->_shortcutManager shortcutForShortcutName:@"MoveToLeftHalf"];
+  SpectacleDiagLog(@"self test: triggering MoveToLeftHalf=%@", leftHalfShortcut);
+  [leftHalfShortcut triggerShortcutAction];
+  CGRect frameAfter = [[SpectacleAccessibilityElement frontmostWindowElement] rectOfElement];
+  SpectacleDiagLog(@"self test: frame after=%@", NSStringFromRect(NSRectFromCGRect(frameAfter)));
+  SpectacleDiagLog(@"self test: result=%@", CGRectEqualToRect(frameBefore, frameAfter) ? @"FAILED (window did not move)" : @"OK (window moved)");
+}
+
+- (void)watchForAccessibilityTrust
+{
+  if (AXIsProcessTrusted()) {
+    SpectacleDiagLog(@"watch: already trusted at launch");
+    return;
+  }
+  __block NSInteger attempts = 0;
+  NSTimer *timer = [NSTimer timerWithTimeInterval:2.0 repeats:YES block:^(NSTimer *timer) {
+    attempts++;
+    if (AXIsProcessTrusted()) {
+      [timer invalidate];
+      SpectacleDiagLog(@"watch: trust granted after %ld checks", (long)attempts);
+      [self performWindowActionSelfTest];
+    } else if (attempts >= 1800) {
+      [timer invalidate];
+      SpectacleDiagLog(@"watch: still untrusted after %ld checks", (long)attempts);
+    }
+  }];
+  [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)manageShortcuts

@@ -68,6 +68,15 @@ Spectacle remembers where every window was prior to executing a window action. T
 
 Apple's [OS X Accessibility Protocol][4] makes Spectacle possible. This protocol allows assistive applications to _drive the user interface of another application running in OS X_. In order to do its job Spectacle must be granted access to use these accessibility features. Instructions to do so will be displayed if Spectacle determines it does not have sufficient privileges.
 
+If Spectacle shows the permission dialog but no shortcut has any effect, the entry in
+Privacy & Security > Accessibility probably belongs to a differently signed build. macOS
+matches the grant against the code signature, so a stale entry keeps its checked state
+while the running binary is still denied. Remove every Spectacle entry with the `-`
+button, relaunch Spectacle, and enable the entry that appears after the system prompt.
+
+A local build also invalidates the grant whenever the signing identity changes, which is
+why `build-arm64.sh` signs with a fixed identity rather than ad-hoc.
+
 ### Spectacle does not resize a particular window as expected
 
 OS X allows applications to place constraints on the size of its windows. This allows application developers to design their user interfaces without needing to worry about supporting every possible window dimension. In these cases Spectacle will not be able to resize those windows to fit into the exact dimensions intended by the shortcut used.
