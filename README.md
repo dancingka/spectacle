@@ -1,21 +1,34 @@
 # Spectacle
 
-[![Build Status](https://travis-ci.org/eczarny/spectacle.svg?branch=master)](https://travis-ci.org/eczarny/spectacle)
-
 Easily organize windows without using a mouse.
-update: work on arm64
 
-## Important Note
+## About this fork
 
-**This project is not being actively maintained.** Unfortunately, after almost a decade of on-and-off development I can no longer dedicate the time needed to be a responsible maintainer of this project. Spectacle will remain available for download but please use at your own risk. The source code will continue to be free and open to anyone, so feel free to make Spectacle your own.
+This is a fork of [eczarny/spectacle](https://github.com/eczarny/spectacle) rebuilt as a **native Apple Silicon (arm64) app**. Intel support is intentionally dropped. It builds against current Xcode SDKs with no external dependencies for the app target.
 
-Thanks to all the folks that have made Spectacle the first app they install a new Mac!
+Changes relative to upstream:
+
+- **arm64-only**, deployment target macOS 12.0 (the lowest accepted by current SDKs).
+- **Sparkle removed.** The bundled updater is a 2019 x86-only build with no arm64 slice. Its Info.plist keys, updater object and "Check for Updates..." menu item were also removed.
+- **Login item rebuilt on `SMAppService`** (macOS 13+) with the legacy `LSSharedFileList` path kept as a fallback. The upstream implementation no longer works on current macOS.
+- **Accessibility prompt fixed.** Upstream only read the trust state and never registered the app with the system; this fork requests the standard macOS prompt and detects grants that arrive after launch.
+- **Preferences rendering fixed** for layered rendering on current macOS: shortcut recorders are drawn from their bounds instead of the invalidation rect.
+- **Reproducible command-line build** via `build-arm64.sh`, signing with a fixed identity so Accessibility grants survive rebuilds.
+
+> The note below is from the upstream author and describes the original project, not this fork.
+
+<details>
+<summary>Upstream note</summary>
+
+**The original project is not being actively maintained.** After almost a decade of on-and-off development the original author could no longer dedicate the time needed to be a responsible maintainer. Spectacle remains available for download but please use at your own risk. The source code will continue to be free and open to anyone, so feel free to make Spectacle your own.
 
 _Spectacle users have recommended [Rectangle](https://github.com/rxhanson/Rectangle) as an open source alternative._
 
+</details>
+
 ## System requirements
 
-Spectacle [0.8.6][1] is the last version to support Mac OS X 10.7; future releases will only support 10.9 or greater. Folks wishing to stay on 10.7 should download [0.8.6][1]. Those looking for a version of Spectacle that supports 10.6 can still download [0.7][2].
+This fork requires an **Apple Silicon Mac running macOS 12.0 or later**. Intel Macs are not supported; use the [upstream project](https://github.com/eczarny/spectacle) for x86_64 builds. Older versions of Spectacle for legacy systems remain available as [0.8.6][1] (10.7) and [0.7][2] (10.6).
 
 ## Keyboard Shortcuts
 
@@ -95,11 +108,7 @@ Most applications built with the Cocoa frameworks can be readily manipulated via
 
 ## Building and running
 
-This fork targets **Apple Silicon (arm64) only** and builds without any external
-dependency. Sparkle was removed, so Carthage is no longer required for the app
-target (it is still used by the `SpectacleSpecs` test target).
-
-Command line build:
+Command line build (arm64, signed with the configured development identity):
 
     $ ./build-arm64.sh
 
@@ -107,8 +116,20 @@ Or open the project in Xcode and press &#8984;R:
 
     $ open Spectacle.xcodeproj
 
-The deployment target is macOS 12.0, the lowest version supported by current
-Xcode SDKs.
+Sparkle was removed, so the app target has no external dependencies. Carthage is
+only needed if you build the legacy `SpectacleSpecs` test target.
+
+## Diagnostics
+
+An optional diagnostics hook records Accessibility trust state, registered
+shortcuts, a sample window action and a capture of each window. It is off by
+default; enable it for one launch with:
+
+    $ touch /tmp/spectacle-diag.enable
+    $ open -a /Applications/Spectacle.app
+
+Logs are written to `/tmp/spectacle-diag.log` and the preferences window capture
+to `/tmp/spectacle-window.png`. Remove the marker file before a normal launch.
 
 # License
 
@@ -120,4 +141,3 @@ Spectacle should be accompanied by a LICENSE file containing the license relevan
 [2]: https://s3.amazonaws.com/spectacle/downloads/Spectacle+0.7.zip
 [3]: http://support.apple.com/kb/ht1343
 [4]: https://developer.apple.com/library/mac/documentation/Accessibility/Conceptual/AccessibilityMacOSX/OSXAXmodel.html
-[5]: https://github.com/Carthage/Carthage
